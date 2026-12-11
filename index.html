@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رزین لند | فروشگاه محصولات رزینی</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090d0d;color:#fff;font-family:Tahoma,Arial,sans-serif}
+header{background:#101a19;padding:20px;text-align:center;border-bottom:2px solid #00bfa5}
+.logo{font-size:30px;font-weight:bold;color:#00d6b2}
+header p{color:#aaa;font-size:13px}
+nav{display:flex;justify-content:center;gap:22px;padding:15px;flex-wrap:wrap}
+nav a{color:white;text-decoration:none}
+.hero{margin:18px;padding:35px 20px;background:linear-gradient(120deg,#073b35,#101515);border-radius:18px;text-align:center}
+.hero h1{color:#00d6b2;font-size:28px}
+button{background:#00bfa5;color:#001b17;border:0;padding:11px 17px;border-radius:9px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+input{background:#151e1d;color:white;border:1px solid #34413f;padding:13px;border-radius:9px;width:100%;margin:10px 0}
+.container{padding:18px;max-width:1100px;margin:auto}
+.categories{display:flex;gap:9px;overflow-x:auto;padding:10px 0}
+.categories button{white-space:nowrap}
+.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:15px}
+.card{background:#131c1b;border:1px solid #273735;border-radius:14px;overflow:hidden}
+.card img{width:100%;height:160px;object-fit:cover;background:#202927}
+.card .info{padding:12px}
+.card h3{font-size:15px}
+.price{color:#00d6b2;font-weight:bold}
+.muted{color:#9ba9a6;font-size:12px}
+h2{color:#00d6b2}
+.cart{background:#111b19;padding:18px;border-radius:14px;margin-top:30px}
+.cart-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #263330}
+footer{text-align:center;padding:30px;color:#82918e}
+.notice{background:#172522;border:1px solid #31534c;padding:12px;border-radius:10px;color:#c5d8d2}
+</style>
+</head>
+<body>
+<header><div class="logo">RESIN LAND</div><p>دنیای زیبای هنر رزین</p></header>
+<nav>
+<a href="#">خانه</a><a href="#products">محصولات</a><a href="#about">درباره ما</a><a href="#cart">سبد خرید</a>
+</nav>
+<section class="hero">
+<h1>به دنیای رزین لند خوش آمدید</h1>
+<p>زیبایی هنر، در محصولات دست‌ساز رزینی</p>
+<button onclick="document.getElementById('products').scrollIntoView({behavior:'smooth'})">مشاهده محصولات</button>
+</section>
+<main class="container">
+<h2 id="products">محصولات فروشگاه</h2>
+<input id="search" placeholder="جست‌وجوی محصول..." oninput="renderProducts()">
+<div class="categories" id="categories"><button onclick="selectCategory('all')">همه محصولات</button></div>
+<div class="products" id="productsList"><p>در حال دریافت محصولات...</p></div>
+<section class="cart" id="cart">
+<h2>سبد خرید</h2><div id="cartItems">سبد خرید خالی است.</div>
+<p id="total">مجموع: ۰ تومان</p><button onclick="checkout()">ادامه ثبت سفارش</button>
+<p class="muted" id="checkoutNote">ثبت نهایی سفارش پس از راه‌اندازی API امن فعال می‌شود.</p>
+</section>
+<section id="about"><h2>درباره رزین لند</h2><p>رزین لند، فروشگاه محصولات هنری و دست‌ساز رزینی.</p></section>
+</main>
+<footer>RESIN LAND © 2026</footer>
+<script>
+// مقادیر اتصال را بعداً با اطلاعات پروژه Supabase جایگزین کنید.
+const SUPABASE_URL = "YOUR_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_PUBLISHABLE_KEY";
+let db=null, products=[], cart=[], selectedCategory="all";
+if(SUPABASE_URL.startsWith("https://") && !SUPABASE_KEY.includes("YOUR_")){
+  db=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+}
+const money=n=>Number(n).toLocaleString("fa-IR")+" تومان";
+function escapeHTML(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadData(){
+ const box=document.getElementById("productsList");
+ if(!db){box.innerHTML='<p class="notice">برای نمایش محصولات، ابتدا اطلاعات اتصال Supabase را در کد وارد کنید.</p>';return;}
+ try{
+  const {data:cats,error:ce}=await db.from("categories").select("id,name").eq("is_active",true);
+  if(ce)throw ce;
+  document.getElementById("categories").innerHTML=
+   '<button onclick="selectCategory(\\'all\\')">همه محصولات</button>'+
+   (cats||[]).map(c=>`<button onclick="selectCategory('${c.id}')">${escapeHTML(c.name)}</button>`).join("");
+  const {data,error}=await db.from("products").select("id,name,description,price,stock,image_url,category_id").eq("is_active",true).order("created_at",{ascending:false});
+  if(error)throw error;
+  products=data||[];renderProducts();
+ }catch(e){console.error(e);box.innerHTML='<p class="notice">دریافت محصولات ناموفق بود. تنظیمات اتصال و دسترسی دیتابیس را بررسی کنید.</p>';}
+}
+function selectCategory(id){selectedCategory=id;renderProducts();}
+function renderProducts(){
+ const q=document.getElementById("search").value.trim().toLowerCase();
+ const filtered=products.filter(p=>(selectedCategory==="all"||p.category_id===selectedCategory)&&String(p.name).toLowerCase().includes(q));
+ const box=document.getElementById("productsList");
+ if(!filtered.length){box.innerHTML="<p>محصولی پیدا نشد.</p>";return;}
+ box.innerHTML=filtered.map(p=>`<article class="card">
+ <img src="${escapeHTML(p.image_url||"")}" alt="${escapeHTML(p.name)}" onerror="this.style.display='none'">
+ <div class="info"><h3>${escapeHTML(p.name)}</h3><p class="muted">${escapeHTML(p.description||"")}</p>
+ <p class="price">${money(p.price)}</p><p class="muted">موجودی: ${Number(p.stock)}</p>
+ <button onclick="addToCart('${p.id}')" ${Number(p.stock)<=0?"disabled":""}>افزودن به سبد خرید</button></div></article>`).join("");
+}
+function addToCart(id){
+ const p=products.find(x=>x.id===id);if(!p||Number(p.stock)<=0)return;
+ const item=cart.find(x=>x.id===id);
+ if(item){if(item.quantity>=Number(p.stock)){alert("موجودی کافی نیست.");return;}item.quantity++;}
+ else cart.push({...p,quantity:1});
+ renderCart();
+}
+function changeQuantity(id,amount){
+ const item=cart.find(x=>x.id===id);if(!item)return;
+ const p=products.find(x=>x.id===id),next=item.quantity+amount;
+ if(next<=0)cart=cart.filter(x=>x.id!==id);
+ else if(next<=Number(p.stock))item.quantity=next;
+ else alert("موجودی کافی نیست.");
+ renderCart();
+}
+function renderCart(){
+ const box=document.getElementById("cartItems");
+ box.innerHTML=cart.length?cart.map(i=>`<div class="cart-row"><div><b>${escapeHTML(i.name)}</b><div class="muted">${money(i.price)}</div></div><div><button onclick="changeQuantity('${i.id}',-1)">−</button> ${i.quantity} <button onclick="changeQuantity('${i.id}',1)">+</button></div></div>`).join(""):"سبد خرید خالی است.";
+ const total=cart.reduce((s,i)=>s+Number(i.price)*i.quantity,0);
+ document.getElementById("total").textContent="مجموع: "+money(total);
+}
+function checkout(){
+ if(!cart.length){alert("سبد خرید خالی است.");return;}
+ alert("سبد خرید آماده است؛ ثبت سفارش واقعی پس از پیاده‌سازی API امن و کنترل موجودی فعال می‌شود.");
+}
+loadData();
+</script>
+</body>
+</html>
